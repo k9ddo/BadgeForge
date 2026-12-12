@@ -1,0 +1,13 @@
+[package]
+name = "badgeforge"
+version = "1.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1"
+badgeforge-core = { path = "../core" }
+crossterm = "0.28"
+tokio = { version = "1", features = ["full"] }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
