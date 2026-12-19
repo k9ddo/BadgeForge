@@ -1,0 +1,86 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bin: badgeforge.exe
+            asset: badgeforge-windows-x86_64.exe
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            bin: badgeforge
+            asset: badgeforge-linux-x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build release binary
+        run: cargo build --release --locked -p badgeforge
+      - name: Stage asset
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp "target/release/${{ matrix.bin }}" "dist/${{ matrix.asset }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Generate SHA256SUMS
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS
+          cp ../install.ps1 ../install.sh .
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          body: |
+            ## BadgeForge
+
+            Discord badge leveling in Rust: **Game Time**, **Game Variety**, **Go Live Streaming**, **Alt Watcher (DAVE E2EE)**, and **HypeSquad Picker**.
+
+            ### What's New in v1.1.0
+            - **Mouse Navigation:** Click menu options directly, hover-highlight, or scroll with the mouse wheel alongside `↑`/`↓` + `Enter`.
+            - **Constrained Baseline H.264 + `rtx_ssrc`:** Improved WebRTC video compatibility and DAVE error logging.
+            - **Platform Guides:** Added `docs/` guides for Windows, Linux, Streaming & Watcher, and Troubleshooting.
+
+            ### Highlights & Features
+            - **24-bit Rich Terminal UI + Mouse Support:** Centered `BADGEFORGE` gradient banner, keyboard & mouse menus, responsive boxes with wide-character & ANSI-preserving line wrapping, live rolling `LogBox`, and 5 themes (`Purple` default, `Pink`, `Gold`, `HypeSquad`, `Cyan`).
+            - **Game Time (Endpoint & Scheduler):** Submits `0.472h`/title up to Discord's `24h`/day cap with no Discord desktop app required, plus daily Windows Task Scheduler / Linux `cron` automation (`--run-gametime`).
+            - **Game Variety:** Short-session catalog runner across unclaimed detectable titles (`used_games` tracked in `session.json`).
+            - **Go Live Streamer + Live H.264 Video & Integrated Watcher:** Sequences `op 18` (`STREAM_CREATE`) after voice join, unpauses (`op 22`), uploads the embedded `stream.png` preview thumbnail, streams live `320×180 @ 10fps` Constrained Baseline H.264 RTP video encrypted with `aead_aes256_gcm_rtpsize` + DAVE E2EE when `ffmpeg` is on `PATH`, supports `auto` voice-channel selection, and can run your Watcher alt in the same session (`Esc` / `q` / `Ctrl+C` to stop cleanly).
+            - **Startup Auto-Updater:** Checks `releases/latest` on startup, verifies `SHA256SUMS` before self-replacing and restarting, or shows a green `↑ vX.Y.Z` indicator next to the version when skipped.
+            - **Watcher (Alt + DAVE E2EE):** Dual voice + stream WebSocket transport with UDP discovery, `5s` keepalives, unbounded Gateway frames (`26MB+` `READY` payloads), and full `davey` DAVE MLS encryption.
+            - **HypeSquad Picker & Profile Inspector:** Join/leave Bravery, Brilliance, or Balance and inspect active badges.
+            - **Encrypted Storage & Windows Icon:** DPAPI + `icacls` / Linux `secret-tool` storage, GitHub Device Flow star/follow verification, and embedded Windows `.exe` / console icon.
+
+            ### Quick Install
+            **Windows (PowerShell):**
+            ```powershell
+            irm https://github.com/k9ddo/BadgeForge/releases/latest/download/install.ps1 | iex
+            ```
+
+            **Linux:**
+            ```sh
+            curl -fsSL https://github.com/k9ddo/BadgeForge/releases/latest/download/install.sh | sh
+            ```
